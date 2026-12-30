@@ -145,20 +145,32 @@ class UDPServer:
         Returns:
             SensorData se válido, None caso contrário
         """
+        if not message or not message.strip():
+            return None
+
         try:
             parts = message.strip().split(',')
             if len(parts) != 4:
                 return None
 
-            sensor_id, timestamp, value, unit = parts
+            sensor_id, timestamp, value_str, unit = (p.strip() for p in parts)
+            if not sensor_id or not timestamp or not value_str or not unit:
+                return None
 
-            # Validação básica
             try:
-                float(value)
+                numeric_value = float(value_str)
             except ValueError:
                 return None
 
-            return SensorData(sensor_id, timestamp, value, unit)
+            if numeric_value < 0:
+                return None
+
+            # Rejeita timestamps que não possam ser interpretados
+            datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+
+            return SensorData(sensor_id, timestamp, numeric_value, unit)
+        except (ValueError, TypeError, OverflowError):
+            return None
         except Exception as e:
             error_msg = f"Erro ao fazer parse: {e}"
             if self.on_error:
@@ -208,7 +220,10 @@ class UDPServer:
         while self.running:
             try:
                 data, addr = self.sock.recvfrom(1024)
-                message = data.decode('utf-8')
+                try:
+                    message = data.decode('utf-8')
+                except UnicodeDecodeError:
+                    continue
 
                 # Parse da mensagem
                 parsed_data = self.parse_csv_message(message)
