@@ -17,6 +17,7 @@ Exemplo:
     SW420_GRUPO_10,2025-11-04T15:30:45.123,2450,ADC
 """
 
+import math
 import socket
 import signal
 import sys
@@ -162,7 +163,7 @@ class UDPServer:
             except ValueError:
                 return None
 
-            if numeric_value < 0:
+            if not math.isfinite(numeric_value) or numeric_value < 0:
                 return None
 
             # Rejeita timestamps que não possam ser interpretados
